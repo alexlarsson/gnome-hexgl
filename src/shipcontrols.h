@@ -1,6 +1,8 @@
 #include <gthree/gthree.h>
 #include "analysismap.h"
 
+#define SIMULATION_HZ 60
+
 typedef struct _ShipControls ShipControls;
 
 ShipControls *         ship_controls_new                  (void);

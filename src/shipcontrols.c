@@ -15,7 +15,7 @@ struct _ShipControls {
   gboolean active;
   gboolean destroyed;
   gboolean falling;
-  gint64 fall_start_time;
+  int fall_steps;
 
   float airResist;
   float airDrift;
@@ -596,7 +596,7 @@ ship_controls_fall (ShipControls *controls)
   controls->collision_left = FALSE;
   controls->collision_right = FALSE;
   controls->falling = TRUE;
-  controls->fall_start_time = g_get_monotonic_time ();
+  controls->fall_steps = 0;
 }
 
 void
@@ -616,7 +616,7 @@ ship_controls_update (ShipControls *controls,
 
       gthree_object_set_position (controls->mesh, &pos);
 
-      if ((g_get_monotonic_time () - controls->fall_start_time) > 2 * G_USEC_PER_SEC)
+      if (++controls->fall_steps >= 2 * SIMULATION_HZ)
         controls->destroyed = TRUE;
 
       return;
@@ -699,8 +699,7 @@ ship_controls_update (ShipControls *controls,
       movement.z += controls->repulsionForce.z;
 
       lerp_point (graphene_point3d_zero (), &controls->repulsionForce,
-                  dt > 1.5 ? controls->repulsionLerp*2 : controls->repulsionLerp,
-                  &controls->repulsionForce);
+                  controls->repulsionLerp, &controls->repulsionForce);
     }
 
   graphene_vec3_t collisionPreviousPosition = *gthree_object_get_position (controls->dummy);

@@ -128,32 +128,42 @@ init_scene (GthreeScene *scene)
 
 }
 
+static void
+advance_simulation (gint64 elapsed_us)
+{
+  // Run one step before the first draw to position the camera and ship.
+  static gint64 remainder = G_USEC_PER_SEC;
+
+  // Keep fractional steps without rounding the duration of a 60 Hz tick.
+  // Limit catch-up to 100 ms after a stall or a hidden window.
+  remainder += CLAMP (elapsed_us, 0, G_USEC_PER_SEC / 10) * SIMULATION_HZ;
+  int steps = remainder / G_USEC_PER_SEC;
+  remainder %= G_USEC_PER_SEC;
+
+  for (int i = 0; i < steps; i++)
+    {
+      ship_controls_update (ship_controls, 1);
+      ship_effects_update (ship_effects, 1);
+      camera_chase_update (camera_chase, 1, ship_controls_get_speed_ratio (ship_controls));
+      gameplay_update (gameplay, 1);
+    }
+
+  hud_update (hud, steps);
+}
+
 static gboolean
 tick (GtkWidget     *widget,
       GdkFrameClock *frame_clock,
       gpointer       user_data)
 {
-  static gint64 last_frame_time_i = 0;
-  float delta_time_sec = 0;
-  gint64 frame_time_i;
-  float dt;
+  static gint64 last_frame_time = 0;
+  gint64 frame_time = gdk_frame_clock_get_frame_time (frame_clock);
   graphene_vec3_t col;
 
-  frame_time_i = gdk_frame_clock_get_frame_time (frame_clock);
-  if (last_frame_time_i != 0)
-    delta_time_sec = (frame_time_i - last_frame_time_i) / (float) G_USEC_PER_SEC;
-  last_frame_time_i = frame_time_i;
-
-  dt = delta_time_sec * 1000.0 / 16.6;
-
-  ship_controls_update (ship_controls, dt);
-  ship_effects_update (ship_effects, dt);
-
-  camera_chase_update (camera_chase, dt, ship_controls_get_speed_ratio (ship_controls));
-
-  gameplay_update (gameplay, dt);
-
-  hud_update (hud, dt);
+  if (last_frame_time == 0)
+    last_frame_time = frame_time;
+  advance_simulation (frame_time - last_frame_time);
+  last_frame_time = frame_time;
 
   if (ship_controls_get_shield_ratio (ship_controls) < 0.2)
     gthree_uniforms_set_vec3 (hex_uniforms, "color", graphene_vec3_init (&col, 0.6, 0.1255, 0.1255));
