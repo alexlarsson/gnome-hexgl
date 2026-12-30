@@ -19,8 +19,6 @@ GthreeObject *the_ship;
 CameraChase *camera_chase;
 ShipControls *ship_controls;
 ShipEffects *ship_effects;
-AnalysisMap *height_map;
-AnalysisMap *collision_map;
 GthreeUniforms *hex_uniforms;
 
 GtkWidget *the_stack;
@@ -280,7 +278,9 @@ realize_area (GtkWidget *widget)
   graphene_point3d_t min, max;
   graphene_point3d_t pos;
   graphene_euler_t e;
-  GthreeOrthographicCamera *o_camera;
+  g_autoptr(GthreeOrthographicCamera) o_camera = NULL;
+  g_autoptr(AnalysisMap) height_map = NULL;
+  g_autoptr(AnalysisMap) collision_map = NULL;
   g_autoptr(GthreeRenderTarget) render_target = NULL;
   g_autoptr(GthreeMeshDepthMaterial) depth_material = NULL;
   g_autoptr(GthreeMeshBasicMaterial) track_material = NULL;
@@ -373,6 +373,7 @@ realize_area (GtkWidget *widget)
   if (!gthree_renderer_set_render_target (renderer, NULL, 0, 0, &error))
     g_error ("Failed to restore render target: %s", error->message);
   gthree_scene_set_override_material (scene, NULL);
+  gthree_object_remove_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (o_camera));
 }
 
 static gboolean
@@ -529,6 +530,7 @@ main (int argc, char *argv[])
   gtk_widget_show (window);
 
   gtk_main ();
+  g_clear_pointer (&ship_controls, ship_controls_free);
   shutdown_sounds ();
 
   return EXIT_SUCCESS;

@@ -11,6 +11,9 @@ AnalysisMap *analysis_map_new                  (GthreeRenderTarget   *target,
                                                 const graphene_box_t *bounding_box);
 AnalysisMap *analysis_map_ref                  (AnalysisMap          *map);
 void         analysis_map_unref                (AnalysisMap          *map);
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (AnalysisMap, analysis_map_unref)
+
 float        analysis_map_lookup_depthmapped   (AnalysisMap          *map,
                                                 float                 x,
                                                 float                 z);

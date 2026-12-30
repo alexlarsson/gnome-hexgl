@@ -333,6 +333,10 @@ void
 ship_controls_set_height_map (ShipControls *controls,
                               AnalysisMap *map)
 {
+  if (controls->height_map == map)
+    return;
+
+  g_clear_pointer (&controls->height_map, analysis_map_unref);
   controls->height_map = analysis_map_ref (map);
 }
 
@@ -340,12 +344,18 @@ void
 ship_controls_set_collision_map (ShipControls *controls,
                                  AnalysisMap *map)
 {
+  if (controls->collision_map == map)
+    return;
+
+  g_clear_pointer (&controls->collision_map, analysis_map_unref);
   controls->collision_map = analysis_map_ref (map);
 }
 
 void
 ship_controls_free (ShipControls *controls)
 {
+  g_clear_pointer (&controls->height_map, analysis_map_unref);
+  g_clear_pointer (&controls->collision_map, analysis_map_unref);
   g_clear_object (&controls->mesh);
   g_object_unref (controls->dummy);
   g_free (controls);
