@@ -511,6 +511,7 @@ main (int argc, char *argv[])
   gtk_widget_show (window);
 
   gtk_main ();
+  shutdown_sounds ();
 
   return EXIT_SUCCESS;
 }
