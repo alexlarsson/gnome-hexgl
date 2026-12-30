@@ -6,7 +6,8 @@
 
 typedef struct _AnalysisMap AnalysisMap;
 
-AnalysisMap *analysis_map_new                  (cairo_surface_t      *surface,
+AnalysisMap *analysis_map_new                  (GthreeRenderTarget   *target,
+                                                GthreeRenderer       *renderer,
                                                 const graphene_box_t *bounding_box);
 AnalysisMap *analysis_map_ref                  (AnalysisMap          *map);
 void         analysis_map_unref                (AnalysisMap          *map);

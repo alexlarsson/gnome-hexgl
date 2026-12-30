@@ -266,8 +266,11 @@ realize_area (GtkWidget *widget)
   g_autoptr(GthreeRenderTarget) render_target = NULL;
   g_autoptr(GthreeMeshDepthMaterial) depth_material = NULL;
   g_autoptr(GthreeMeshBasicMaterial) track_material = NULL;
-  cairo_surface_t *surface;
+  GError *error = NULL;
   graphene_vec3_t white, black, red;
+
+  if (renderer == NULL)
+    return; // GtkGLArea displays the context error.
 
   gthree_renderer_set_shadow_map_enabled (renderer, TRUE);
   gthree_renderer_set_shadow_map_auto_update (renderer, FALSE);
@@ -308,7 +311,8 @@ realize_area (GtkWidget *widget)
   gthree_render_target_set_stencil_buffer (render_target, FALSE);
 
   gthree_scene_set_override_material (scene, GTHREE_MATERIAL (depth_material));
-  gthree_renderer_set_render_target (renderer, render_target, 0, 0);
+  if (!gthree_renderer_set_render_target (renderer, render_target, 0, 0, &error))
+    g_error ("Failed to set analysis render target: %s", error->message);
 
   add_name_to_layer (GTHREE_OBJECT (scene), "tracks", 2);
   // Don't use vertex colors for the tracks object, as its used for collision info
@@ -317,19 +321,11 @@ realize_area (GtkWidget *widget)
   set_emissive_blue (GTHREE_OBJECT (scene), "bonus-speed");
 
   gthree_object_set_layer (GTHREE_OBJECT (o_camera), 2);
-  gthree_renderer_render (renderer, scene, GTHREE_CAMERA (o_camera));
+  if (!gthree_renderer_render (renderer, scene, GTHREE_CAMERA (o_camera), &error))
+    g_error ("Failed to render analysis map: %s", error->message);
 
-  surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32,
-                                        gthree_render_target_get_width (render_target),
-                                        gthree_render_target_get_height (render_target));
-  gthree_render_target_download (render_target, renderer,
-                                 cairo_image_surface_get_data (surface),
-                                 cairo_image_surface_get_stride (surface));
-  //cairo_surface_write_to_png (surface, "analysis-height.png");
-
-  height_map = analysis_map_new (surface, &bounding_box);
+  height_map = analysis_map_new (render_target, renderer, &bounding_box);
   ship_controls_set_height_map (ship_controls, height_map);
-  cairo_surface_destroy (surface);
 
   track_material = gthree_mesh_basic_material_new ();
   // We use white vertex color to mark the ridable part of the track
@@ -341,29 +337,23 @@ realize_area (GtkWidget *widget)
 
   gthree_object_set_layer (GTHREE_OBJECT (o_camera), 2);
   gthree_mesh_basic_material_set_color (track_material, &white);
-  gthree_renderer_render (renderer, scene, GTHREE_CAMERA (o_camera));
+  if (!gthree_renderer_render (renderer, scene, GTHREE_CAMERA (o_camera), &error))
+    g_error ("Failed to render analysis map: %s", error->message);
 
   gthree_renderer_set_autoclear (renderer, FALSE);
 
   gthree_object_set_layer (GTHREE_OBJECT (o_camera), 3);
   gthree_material_set_vertex_colors (GTHREE_MATERIAL (track_material), FALSE);
   gthree_mesh_basic_material_set_color (track_material, &red);
-  gthree_renderer_render (renderer, scene, GTHREE_CAMERA (o_camera));
+  if (!gthree_renderer_render (renderer, scene, GTHREE_CAMERA (o_camera), &error))
+    g_error ("Failed to render analysis map: %s", error->message);
 
-  surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32,
-                                        gthree_render_target_get_width (render_target),
-                                        gthree_render_target_get_height (render_target));
-  gthree_render_target_download (render_target, renderer,
-                                 cairo_image_surface_get_data (surface),
-                                 cairo_image_surface_get_stride (surface));
-  //cairo_surface_write_to_png (surface, "analysis-collision.png");
-
-  collision_map = analysis_map_new (surface, &bounding_box);
+  collision_map = analysis_map_new (render_target, renderer, &bounding_box);
   ship_controls_set_collision_map (ship_controls, collision_map);
-  cairo_surface_destroy (surface);
 
   gthree_renderer_set_autoclear (renderer, TRUE);
-  gthree_renderer_set_render_target (renderer, NULL, 0, 0);
+  if (!gthree_renderer_set_render_target (renderer, NULL, 0, 0, &error))
+    g_error ("Failed to restore render target: %s", error->message);
   gthree_scene_set_override_material (scene, NULL);
 }
 

@@ -7,8 +7,10 @@ project('gnome-hexgl', 'c',
         ],
         meson_version : '>= 0.49.0')
 
-gthree_dep = dependency('gthree-gtk3-1.0', version: '>= 0.9.0',
-                        fallback: ['gthree', 'libgthree_dep'])
+gtk3_dep       = dependency('gtk+-3.0', version: '>= 3.22')
+
+gthree_dep = dependency('gthree-gtk3-1.0', version: '>= 0.10.0',
+                        fallback: ['gthree', 'libgthree_gtk3_dep'])
 gsound_dep = dependency('gsound')
 
 prefix = get_option('prefix')
@@ -45,6 +47,6 @@ install_subdir('models', install_dir: join_paths(datadir , 'gnome-hexgl'), exclu
 install_subdir('textures', install_dir: join_paths(datadir , 'gnome-hexgl'))
 install_subdir('sounds', install_dir: join_paths(datadir , 'gnome-hexgl'))
 
-executable('gnome-hexgl', sources, dependencies: [gthree_dep, gsound_dep, libm], install: true)
+executable('gnome-hexgl', sources, dependencies: [gtk3_dep, gthree_dep, gsound_dep, libm], install: true)
 
 configure_file(input: 'wrapper.sh.in', output: 'wrapper.sh', configuration: { 'srcdir': meson.current_source_dir()} )
