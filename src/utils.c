@@ -47,43 +47,44 @@ load_pixbuf (const char *name)
   return gdk_pixbuf_new_from_stream (G_INPUT_STREAM (in), NULL, NULL);
 }
 
-static void
-load_cube_pixbufs (char *dir,
-                   GdkPixbuf *pixbufs[6])
-{
-  char *files[] = {"px.jpg", "nx.jpg",
-                   "py.jpg", "ny.jpg",
-                   "pz.jpg", "nz.jpg"};
-  int i;
-
-  for (i = 0 ; i < 6; i++)
-    {
-      g_autofree char *name = g_build_filename (dir, files[i], NULL);
-      pixbufs[i] = load_pixbuf (name);
-    }
-}
-
 GthreeTexture *
 load_texture (const char *name)
 {
   g_autoptr(GdkPixbuf) pixbuf = load_pixbuf (name);
-  return gthree_texture_new (pixbuf);
+  return gthree_texture_new_from_pixbuf (pixbuf);
 }
 
 GthreeTexture *
 load_skybox (const char *name)
 {
-  GdkPixbuf *pixbufs[6];
+  const char *files[] = { "px.jpg", "nx.jpg", "py.jpg", "ny.jpg", "pz.jpg", "nz.jpg" };
+  GBytes *faces[6];
   GthreeCubeTexture *cube_texture;
-  g_autofree char *dir = g_build_filename ("skybox", name, NULL);
-  g_autoptr(GFile) base = NULL;
-  g_autoptr(GFile) file = NULL;
-  int i;
+  int size = 0, stride = 0;
 
-  load_cube_pixbufs (dir, pixbufs);
-  cube_texture = gthree_cube_texture_new_from_array (pixbufs);
-  for (i = 0; i < 6; i++)
-    g_object_unref (pixbufs[i]);
+  for (int i = 0; i < 6; i++)
+    {
+      g_autofree char *path = g_build_filename ("skybox", name, files[i], NULL);
+      g_autoptr(GdkPixbuf) pixbuf = load_pixbuf (path);
+
+      if (pixbuf == NULL)
+        g_error ("Failed to load %s", path);
+      if (i == 0)
+        {
+          size = gdk_pixbuf_get_width (pixbuf);
+          stride = gdk_pixbuf_get_rowstride (pixbuf);
+        }
+      if (gdk_pixbuf_get_width (pixbuf) != size || gdk_pixbuf_get_height (pixbuf) != size ||
+          gdk_pixbuf_get_rowstride (pixbuf) != stride || gdk_pixbuf_get_has_alpha (pixbuf))
+        g_error ("Expected a %dx%d RGB skybox face in %s", size, size, path);
+
+      faces[i] = gdk_pixbuf_read_pixel_bytes (pixbuf);
+    }
+
+  cube_texture = gthree_cube_texture_new_from_bytes (faces, size, stride, GTHREE_MEMORY_FORMAT_R8G8B8);
+  gthree_texture_set_encoding (GTHREE_TEXTURE (cube_texture), GTHREE_ENCODING_FORMAT_SRGB);
+  for (int i = 0; i < 6; i++)
+    g_bytes_unref (faces[i]);
 
   return GTHREE_TEXTURE (cube_texture);
 }
@@ -110,7 +111,7 @@ load_model (const char *name)
   if (bytes == NULL)
     g_error ("Failed to load %s: %s\n", name, error->message);
 
-  loader = gthree_loader_parse_gltf (bytes, parent, &error);
+  loader = gthree_loader_parse_gltf (bytes, parent, NULL, &error);
   if (loader == NULL)
     g_error ("Failed to %s: %s\n", name, error->message);
 

@@ -1,20 +1,29 @@
 #include "hud.h"
 #include "utils.h"
 
-static GthreeTexture *
-cairo_texture_new (int width, int height)
-{
-  cairo_surface_t *surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, width, height);
-  GthreeTexture *texture = gthree_texture_new_from_surface (surface);
-  gthree_texture_set_flip_y (texture, FALSE); // We'll draw upside down to avoid flip on upload
+typedef struct {
+  cairo_surface_t *surface;
+  GthreeTexture *texture;
+} CairoTexture;
 
-  return texture;
+static void
+cairo_texture_init (CairoTexture *image, int width, int height)
+{
+  image->surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, width, height);
+  image->texture = gthree_texture_new_from_surface (image->surface);
+}
+
+static void
+cairo_texture_clear (CairoTexture *image)
+{
+  g_object_unref (image->texture);
+  cairo_surface_destroy (image->surface);
 }
 
 static cairo_t *
-cairo_texture_begin_paint (GthreeTexture *texture)
+cairo_texture_begin_paint (CairoTexture *image)
 {
-  cairo_surface_t *surface = gthree_texture_get_surface (texture);
+  cairo_surface_t *surface = image->surface;
   cairo_t *cr = cairo_create (surface);
   int height = cairo_image_surface_get_height (surface);
 
@@ -31,14 +40,15 @@ cairo_texture_begin_paint (GthreeTexture *texture)
 }
 
 static void
-cairo_texture_end_paint (GthreeTexture *texture)
+cairo_texture_end_paint (CairoTexture *image, cairo_t *cr)
 {
-  gthree_texture_set_needs_update (texture);
+  cairo_destroy (cr);
+  gthree_texture_set_from_surface (image->texture, image->surface);
 }
 
 typedef struct {
   GthreeSprite *sprite;
-  GthreeTexture *texture;
+  CairoTexture image;
   PangoLayout *layout;
   gboolean dirty;
   float x;
@@ -90,10 +100,10 @@ text_sprite_new (PangoContext *pango_context,
   text->height = 1 << g_bit_storage (layout_height);
 
   // Create texture and sprite
-  text->texture = cairo_texture_new (text->width, text->height);
+  cairo_texture_init (&text->image, text->width, text->height);
 
   text->sprite = gthree_sprite_new (NULL);
-  gthree_sprite_material_set_map (GTHREE_SPRITE_MATERIAL (gthree_sprite_get_material (text->sprite)), text->texture);
+  gthree_sprite_material_set_map (GTHREE_SPRITE_MATERIAL (gthree_sprite_get_material (text->sprite)), text->image.texture);
   gthree_material_set_depth_test (gthree_sprite_get_material (text->sprite), FALSE);
 
   return text;
@@ -144,7 +154,7 @@ text_sprite_update (TextSprite *text,
 
   if (text->dirty)
     {
-      cairo_t *cr = cairo_texture_begin_paint (text->texture);
+      cairo_t *cr = cairo_texture_begin_paint (&text->image);
 
       cairo_set_source_rgba (cr, text->color.red, text->color.green, text->color.blue, text->color.alpha);
 
@@ -159,9 +169,7 @@ text_sprite_update (TextSprite *text,
 
       pango_cairo_show_layout (cr, text->layout);
 
-      cairo_destroy (cr);
-
-      cairo_texture_end_paint (text->texture);
+      cairo_texture_end_paint (&text->image, cr);
 
       text->dirty = FALSE;
     }
@@ -187,7 +195,7 @@ static void
 text_sprite_free (TextSprite *text)
 {
   g_object_unref (text->layout);
-  g_object_unref (text->texture);
+  cairo_texture_clear (&text->image);
 
   gthree_object_destroy (GTHREE_OBJECT (text->sprite));
   g_object_unref (text->sprite);
@@ -224,7 +232,7 @@ struct _HUD {
   GthreeSprite *fg_shield_sprite;
 
   GthreeSprite *data_sprite;
-  GthreeTexture *data_texture;
+  CairoTexture data_image;
 
   PangoLayout *speed_layout;
   PangoLayout *shield_layout;
@@ -333,8 +341,8 @@ hud_new (ShipControls *controls,
   g_autoptr(GthreeTexture) speed_texture = load_texture ("hud-fg-speed.png");
   g_autoptr(GthreeTexture) shield_texture = load_texture ("hud-fg-shield.png");
 
-  hud_width = gdk_pixbuf_get_width (gthree_texture_get_pixbuf (hud_texture));
-  hud_height = gdk_pixbuf_get_height (gthree_texture_get_pixbuf (hud_texture));
+  hud_width = gthree_texture_get_width (hud_texture);
+  hud_height = gthree_texture_get_height (hud_texture);
   hud->aspect = (float) hud_height / hud_width;
 
   hud->bg_sprite = hud_sprite_new (hud_texture);
@@ -368,8 +376,8 @@ hud_new (ShipControls *controls,
   gthree_object_add_child (GTHREE_OBJECT (scene3), GTHREE_OBJECT (hud->fg_speed_sprite));
 
   // text data for hud
-  hud->data_texture = cairo_texture_new (128, 128);
-  hud->data_sprite = hud_sprite_new (hud->data_texture);
+  cairo_texture_init (&hud->data_image, 128, 128);
+  hud->data_sprite = hud_sprite_new (hud->data_image.texture);
   gthree_sprite_set_center (hud->data_sprite, graphene_vec2_init (&v2, 0.5, 0.5));
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (hud->data_sprite));
 
@@ -420,6 +428,7 @@ hud_new (ShipControls *controls,
 void
 hud_free (HUD *hud)
 {
+  cairo_texture_clear (&hud->data_image);
   g_free (hud);
 }
 
@@ -435,7 +444,7 @@ hud_add_passes (HUD *hud,
 static void
 hud_update_data_surface (HUD *hud)
 {
-  cairo_t *cr = cairo_texture_begin_paint (hud->data_texture);
+  cairo_t *cr = cairo_texture_begin_paint (&hud->data_image);
 
   cairo_set_source_rgba (cr, 1, 1, 1, 1);
   cairo_move_to (cr, 64, 20);
@@ -451,9 +460,7 @@ hud_update_data_surface (HUD *hud)
   pango_layout_set_text (hud->shield_layout, shield_text, -1);
   pango_cairo_show_layout (cr, hud->shield_layout);
 
-  cairo_destroy (cr);
-
-  cairo_texture_end_paint (hud->data_texture);
+  cairo_texture_end_paint (&hud->data_image, cr);
 }
 
 static void

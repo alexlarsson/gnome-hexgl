@@ -157,6 +157,7 @@ particles_new (int max, float size)
   particles->material = gthree_points_material_new ();
   gthree_points_material_set_size (particles->material, particles->size);
   gthree_material_set_vertex_colors (GTHREE_MATERIAL (particles->material), TRUE);
+  gthree_material_set_is_transparent (GTHREE_MATERIAL (particles->material), TRUE);
   gthree_material_set_depth_test (GTHREE_MATERIAL (particles->material), FALSE);
 
   particles->geometry = gthree_geometry_new ();

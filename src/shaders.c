@@ -45,7 +45,8 @@ static const char *hexvignette_fragment_shader =
 
   "  vec2 sample = uv * gradient * 0.5 * (1.0-hex.r);\n"
 
-  "  vec4 texel = texture2D( tDiffuse, vUv-sample );\n"
+  // The composer supplies linear colors. Apply the vignette tint in display space.
+  "  vec4 texel = linearToOutputTexel( texture2D( tDiffuse, vUv-sample ) );\n"
   "  gl_FragColor = (((1.0-hex.r)*vcolor) * 0.5 * gradient) + vec4( mix( texel.rgb, vcolor.xyz*0.7, dot( uv, uv ) ), texel.a );\n"
 
   "}";

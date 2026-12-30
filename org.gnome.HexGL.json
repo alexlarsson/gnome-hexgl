@@ -1,7 +1,7 @@
 {
     "app-id" : "org.gnome.HexGL",
     "runtime" : "org.gnome.Platform",
-    "runtime-version" : "3.32",
+    "runtime-version" : "51",
     "sdk" : "org.gnome.Sdk",
     "command" : "gnome-hexgl",
     "tags" : [
@@ -36,29 +36,6 @@
         "*.a"
     ],
     "modules" : [
-        {
-            "name" : "gsound",
-            "sources" : [
-                {
-                    "type" : "git",
-                    "url" : "https://gitlab.gnome.org/GNOME/gsound.git",
-                    "tag" : "1.0.2"
-                }
-            ]
-        },
-        {
-            "name" : "graphene",
-            "buildsystem": "meson",
-            "builddir": true,
-            "config-opts" : ["-Dgtk_doc=false", "-Dgobject_types=true"],
-            "sources" : [
-                {
-                    "type" : "git",
-                    "url" : "https://github.com/ebassi/graphene",
-                    "tag" : "1.9.6"
-                }
-            ]
-        },
         {
             "name" : "gthree",
             "buildsystem": "meson",

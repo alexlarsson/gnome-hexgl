@@ -4,7 +4,8 @@
 
 struct _AnalysisMap {
   grefcount refcount;
-  cairo_surface_t *surface;
+  int width, height;
+  guint8 *pixels;
   graphene_point3d_t min;
   graphene_point3d_t max;
 
@@ -12,14 +13,26 @@ struct _AnalysisMap {
 };
 
 AnalysisMap *
-analysis_map_new (cairo_surface_t *surface,
+analysis_map_new (GthreeRenderTarget *target,
+                  GthreeRenderer *renderer,
                   const graphene_box_t *bounding_box)
 {
   AnalysisMap *map = g_new0 (AnalysisMap, 1);
+  GError *error = NULL;
+  gsize stride;
 
   g_ref_count_init (&map->refcount);
 
-  map->surface = cairo_surface_reference (surface);
+  map->width = gthree_render_target_get_width (target);
+  map->height = gthree_render_target_get_height (target);
+
+  stride = (gsize) map->width * 4;
+  map->pixels = g_malloc_n (map->height, stride);
+  if (!gthree_render_target_read_pixels (target, renderer, 0, 0, NULL,
+                                         GTHREE_MEMORY_FORMAT_R8G8B8A8, map->pixels,
+                                         map->height * stride, stride, TRUE, &error))
+    g_error ("Failed to read analysis map: %s", error->message);
+
   map->bounding_box = *bounding_box;
 
   graphene_box_get_min (bounding_box, &map->min);
@@ -40,7 +53,7 @@ analysis_map_unref (AnalysisMap *map)
 {
   if (g_ref_count_dec (&map->refcount))
     {
-      cairo_surface_destroy (map->surface);
+      g_free (map->pixels);
       g_free (map);
     }
 }
@@ -51,27 +64,20 @@ analysis_map_lookup_pixel (AnalysisMap *map,
                            GdkRGBA *color)
 {
   if (x < 0 || y < 0 ||
-      x >= cairo_image_surface_get_width (map->surface) ||
-      x >= cairo_image_surface_get_height (map->surface))
+      x >= map->width ||
+      x >= map->height)
     {
       color->red = color->green = color->blue = 0.0;
       color->alpha = 0.0;
       return FALSE;
     }
 
-  unsigned char *data = cairo_image_surface_get_data (map->surface);
-  int stride = cairo_image_surface_get_stride (map->surface);
-  guint32 pixel = *(guint32 *)(data + x * 4 + y * stride);
+  const guint8 *pixel = map->pixels + ((gsize) y * map->width + x) * 4;
 
-  int a = (pixel & 0xff000000) >> 24;
-  int r = (pixel & 0x00ff0000) >> 16;
-  int g = (pixel & 0x0000ff00) >> 8;
-  int b = (pixel & 0x000000ff);
-
-  color->red = r / 255.0;
-  color->green = g / 255.0;
-  color->blue = b / 255.0;
-  color->alpha = a / 255.0;
+  color->red = pixel[0] / 255.0;
+  color->green = pixel[1] / 255.0;
+  color->blue = pixel[2] / 255.0;
+  color->alpha = pixel[3] / 255.0;
 
   return TRUE;
 }
@@ -101,11 +107,11 @@ analysis_map_lookup_depthmapped (AnalysisMap *map,
   float sum1, sum2, depth;
   GdkRGBA c1, c2;
 
-  x = cairo_image_surface_get_width (map->surface) * (x - map->min.x) / (map->max.x - map->min.x);
-  z = cairo_image_surface_get_height (map->surface) * (map->max.z - z) / (map->max.z - map->min.z);
+  x = map->width * (x - map->min.x) / (map->max.x - map->min.x);
+  z = map->height * (map->max.z - z) / (map->max.z - map->min.z);
 
   /* y flip */
-  z = cairo_image_surface_get_height (map->surface) - z;
+  z = map->height - z;
 
   /* Nearest */
   if (0)
@@ -139,11 +145,11 @@ analysis_map_lookup_rgba_nearest (AnalysisMap *map,
                                   float z,
                                   GdkRGBA *color)
 {
-  x = cairo_image_surface_get_width (map->surface) * (x - map->min.x) / (map->max.x - map->min.x);
-  z = cairo_image_surface_get_height (map->surface) * (map->max.z - z) / (map->max.z - map->min.z);
+  x = map->width * (x - map->min.x) / (map->max.x - map->min.x);
+  z = map->height * (map->max.z - z) / (map->max.z - map->min.z);
 
   /* y flip */
-  z = cairo_image_surface_get_height (map->surface) - z;
+  z = map->height - z;
 
   analysis_map_lookup_pixel (map, floor (x + 0.5), floor (z + 0.5), color);
 }
@@ -166,11 +172,11 @@ analysis_map_lookup_rgba_bilinear (AnalysisMap *map,
   GdkRGBA sum1, sum2;
   GdkRGBA c1, c2;
 
-  x = cairo_image_surface_get_width (map->surface) * (x - map->min.x) / (map->max.x - map->min.x);
-  z = cairo_image_surface_get_height (map->surface) * (map->max.z - z) / (map->max.z - map->min.z);
+  x = map->width * (x - map->min.x) / (map->max.x - map->min.x);
+  z = map->height * (map->max.z - z) / (map->max.z - map->min.z);
 
   /* y flip */
-  z = cairo_image_surface_get_height (map->surface) - z;
+  z = map->height - z;
 
 
   /* Bilinear */
