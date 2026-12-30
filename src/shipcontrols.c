@@ -550,9 +550,14 @@ ship_controls_collision_check (ShipControls *controls,
       controls->boost = 0;
     }
 
-
   if (collision.red >= 0.9 && collision.green > 0.9 && collision.blue < 0.8)
-    controls->check_point = (int)floor (collision.blue * 10);
+    {
+      // The track encodes checkpoint numbers in sRGB, but the render target is linear.
+      graphene_vec3_t linear, srgb;
+      graphene_vec3_init (&linear, collision.red, collision.green, collision.blue);
+      gthree_color_linear_to_srgb (&linear, &srgb);
+      controls->check_point = (int)floorf (graphene_vec3_get_z (&srgb) * 10);
+    }
 }
 
 static float
