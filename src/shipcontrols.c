@@ -148,6 +148,7 @@ void
 ship_controls_stop (ShipControls *controls)
 {
   controls->speed = 0;
+  controls->boost = 0;
 }
 
 void
@@ -577,11 +578,8 @@ lerp_point (const graphene_point3d_t *a, const graphene_point3d_t *b, float alph
 static void
 ship_controls_destroy (ShipControls *controls)
 {
-  play_sound ("destroyed", FALSE);
-  stop_sound ("bg");
-  //stop_sound ("wind");
-
   controls->active = FALSE;
+  controls->falling = FALSE;
   controls->destroyed = TRUE;
   controls->collision_front = FALSE;
   controls->collision_left = FALSE;
@@ -607,6 +605,9 @@ ship_controls_update (ShipControls *controls,
   graphene_point3d_t movement = { 0, 0, 0 };
   graphene_quaternion_t quaternion;
 
+  if (controls->destroyed)
+    return;
+
   if (controls->falling)
     {
       graphene_vec3_t pos, fall_vec;
@@ -617,7 +618,7 @@ ship_controls_update (ShipControls *controls,
       gthree_object_set_position (controls->mesh, &pos);
 
       if (++controls->fall_steps >= 2 * SIMULATION_HZ)
-        controls->destroyed = TRUE;
+        ship_controls_destroy (controls);
 
       return;
     }

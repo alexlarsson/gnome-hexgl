@@ -59,9 +59,9 @@ gameplay_start (Gameplay *gameplay)
   graphene_vec3_t pos;
   graphene_vec3_t rot;
 
- if (gameplay->message)
+  if (gameplay->message)
     hud_remove_message (gameplay->hud, gameplay->message);
-   gameplay->message = NULL;
+  gameplay->message_end_time = 0;
 
   ship_controls_set_active (gameplay->controls, FALSE);
   camera_chase_set_mode (gameplay->chase, MODE_CHASE);
@@ -86,6 +86,7 @@ gameplay_start (Gameplay *gameplay)
 
   gameplay->message = hud_show_message (gameplay->hud, "GET READY");
 
+  stop_sound ("destroyed");
   play_sound ("bg", TRUE);
   //play_sound ("wind", TRUE);
 
@@ -120,18 +121,21 @@ gameplay_end (Gameplay *gameplay,
   gameplay->result = result;
   gameplay->score = g_timer_elapsed (gameplay->timer, NULL);
   ship_controls_set_active (gameplay->controls, FALSE);
+  ship_controls_stop (gameplay->controls);
+  stop_sound ("bg");
+  stop_sound ("boost");
   g_timer_start (gameplay->timer);
 
   if (result == RESULT_FINISHED)
     {
       // TODO: Go to replay
       camera_chase_set_mode (gameplay->chase, MODE_ORBIT);
-      ship_controls_stop (gameplay->controls);
       gameplay_message (gameplay, "Finished", 2.0);
       gameplay->step = 100;
     }
   else if (result == RESULT_DESTROYED)
     {
+      play_sound ("destroyed", FALSE);
       gameplay_message (gameplay, "Destroyed", 2.0);
       gameplay->step = 100;
     }
