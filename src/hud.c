@@ -113,6 +113,9 @@ static void
 text_sprite_set_text (TextSprite *text,
                       const char *str)
 {
+  if (g_str_equal (pango_layout_get_text (text->layout), str))
+    return;
+
   pango_layout_set_text (text->layout, str, -1);
   text->dirty = TRUE;
 }
@@ -236,6 +239,8 @@ struct _HUD {
 
   PangoLayout *speed_layout;
   PangoLayout *shield_layout;
+  int displayed_speed;
+  int displayed_shield;
 
   TextSprite *lap_text;
   TextSprite *time_text;
@@ -376,6 +381,8 @@ hud_new (ShipControls *controls,
   gthree_object_add_child (GTHREE_OBJECT (scene3), GTHREE_OBJECT (hud->fg_speed_sprite));
 
   // text data for hud
+  hud->displayed_speed = -1;
+  hud->displayed_shield = -1;
   cairo_texture_init (&hud->data_image, 128, 128);
   hud->data_sprite = hud_sprite_new (hud->data_image.texture);
   gthree_sprite_set_center (hud->data_sprite, graphene_vec2_init (&v2, 0.5, 0.5));
@@ -444,19 +451,28 @@ hud_add_passes (HUD *hud,
 static void
 hud_update_data_surface (HUD *hud)
 {
+  int speed = ship_controls_get_real_speed (hud->controls, 100);
+  int shield = ship_controls_get_shield (hud->controls, 100);
+
+  if (speed == hud->displayed_speed && shield == hud->displayed_shield)
+    return;
+
+  hud->displayed_speed = speed;
+  hud->displayed_shield = shield;
+
   cairo_t *cr = cairo_texture_begin_paint (&hud->data_image);
 
   cairo_set_source_rgba (cr, 1, 1, 1, 1);
   cairo_move_to (cr, 64, 20);
 
-  g_autofree char *speed_text = g_strdup_printf ("%d", ship_controls_get_real_speed (hud->controls, 100));
+  g_autofree char *speed_text = g_strdup_printf ("%d", speed);
   pango_layout_set_text (hud->speed_layout, speed_text, -1);
   pango_cairo_show_layout (cr, hud->speed_layout);
 
   cairo_set_source_rgba (cr, 0.7, 0.7, 0.7, 1);
   cairo_move_to (cr, 64, 85);
 
-  g_autofree char *shield_text = g_strdup_printf ("%d", ship_controls_get_shield (hud->controls, 100));
+  g_autofree char *shield_text = g_strdup_printf ("%d", shield);
   pango_layout_set_text (hud->shield_layout, shield_text, -1);
   pango_cairo_show_layout (cr, hud->shield_layout);
 
