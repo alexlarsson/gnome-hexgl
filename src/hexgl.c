@@ -53,13 +53,21 @@ resize_area (GthreeArea *area,
              gint height,
              GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  int scale = gtk_widget_get_scale_factor (GTK_WIDGET (area));
+  int logical_width = width / scale;
+  int logical_height = height / scale;
 
+  if (logical_width == 0 || logical_height == 0)
+    return;
+
+  gthree_perspective_camera_set_aspect (camera, (float) width / height);
   hud_update_screen_size (hud, width, height);
 
-  gthree_uniforms_set_float (hex_uniforms, "size", 512.0 * (width ) / (1633.0 * gtk_widget_get_scale_factor (GTK_WIDGET (area))));
-  gthree_uniforms_set_float (hex_uniforms, "rx", width / gtk_widget_get_scale_factor (GTK_WIDGET (area)));
-  gthree_uniforms_set_float (hex_uniforms, "ry", height / gtk_widget_get_scale_factor (GTK_WIDGET (area)));
+  // The composer applies the renderer's pixel ratio to its own buffers.
+  gthree_effect_composer_set_size (composer, logical_width, logical_height);
+  gthree_uniforms_set_float (hex_uniforms, "size", 512.0 * logical_width / 1633.0);
+  gthree_uniforms_set_float (hex_uniforms, "rx", logical_width);
+  gthree_uniforms_set_float (hex_uniforms, "ry", logical_height);
 }
 
 static void
